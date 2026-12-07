@@ -242,6 +242,22 @@ describe('Viewer', () => {
     expect($$('.react-viewer')[0].style.display).toBe('none');
   });
 
+  it('disables all viewer transitions and closes immediately when requested', () => {
+    viewerHelper.new({ noTransition: true });
+    viewerHelper.open();
+    expect($$('.react-viewer-transition')).toHaveLength(0);
+    expect($$('.react-viewer-image-transition')).toHaveLength(0);
+    expect($$('.react-viewer-list-transition')).toHaveLength(0);
+    wrapper.find('.react-viewer-close').simulate('click');
+    expect($$('.react-viewer')[0].style.display).toBe('none');
+    viewerHelper.open();
+    expect($$('.react-viewer')[0].style.display).toBe('block');
+    wrapper.setProps({ noTransition: false });
+    expect($$('.react-viewer-transition')).toHaveLength(1);
+    expect($$('.react-viewer-image-transition')).toHaveLength(1);
+    expect($$('.react-viewer-list-transition')).toHaveLength(1);
+  });
+
   it('hides the closed viewer when no transitionend event arrives', () => {
     viewerHelper.new();
     viewerHelper.open();

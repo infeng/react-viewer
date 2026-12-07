@@ -176,6 +176,10 @@ export default (props: ViewerProps) => {
     if (visible || !state.visible) {
       return;
     }
+    if (props.noTransition) {
+      dispatch(createAction(ACTION_TYPES.setVisible, { visible: false }));
+      return;
+    }
     // A disabled or interrupted transition may never emit transitionend.
     const style = window.getComputedStyle(viewerCore.current);
     const toMilliseconds = (value: string) => (parseFloat(value) || 0) * (value.trim().endsWith('ms') ? 1 : 1000);
@@ -192,7 +196,7 @@ export default (props: ViewerProps) => {
       dispatch(createAction(ACTION_TYPES.setVisible, { visible: false }));
     }, timeout + 50);
     return () => window.clearTimeout(timer);
-  }, [visible, state.visible]);
+  }, [visible, state.visible, props.noTransition]);
 
   React.useEffect(() => {
     bindEvent();
@@ -656,7 +660,8 @@ export default (props: ViewerProps) => {
 
   const prefixCls = 'react-viewer';
 
-  const className = classnames(`${prefixCls}`, `${prefixCls}-transition`, {
+  const className = classnames(`${prefixCls}`, {
+    [`${prefixCls}-transition`]: !props.noTransition,
     [`${prefixCls}-inline`]: props.container,
     [props.className]: props.className,
   });
@@ -728,6 +733,7 @@ export default (props: ViewerProps) => {
         scaleY={state.scaleY}
         loading={state.loading}
         drag={drag}
+        noTransition={props.noTransition}
         container={props.container}
         onCanvasMouseDown={handleCanvasMouseDown}
       />
@@ -760,6 +766,7 @@ export default (props: ViewerProps) => {
               images={props.images}
               activeIndex={state.activeIndex}
               onChangeImg={handleChangeImg}
+              noTransition={props.noTransition}
             />
           )}
         </div>

@@ -1,10 +1,12 @@
 import * as React from 'react';
+import classnames from 'classnames';
 import { ImageDecorator } from './ViewerProps';
 
 export interface ViewerNavProps {
   prefixCls: string;
   images: ImageDecorator[];
   activeIndex: number;
+  noTransition?: boolean;
   onChangeImg: (index: number) => void;
 }
 
@@ -23,9 +25,13 @@ export default function ViewerNav(props: ViewerNavProps) {
     marginLeft: marginLeft,
   };
 
+  const listClass = classnames(`${props.prefixCls}-list`, {
+    [`${props.prefixCls}-list-transition`]: !props.noTransition,
+  });
+
   return (
     <div className={`${props.prefixCls}-navbar`}>
-      <ul className={`${props.prefixCls}-list ${props.prefixCls}-list-transition`} style={listStyle}>
+      <ul className={listClass} style={listStyle}>
         {props.images.map((item, index) =>
           <li
           key={index}

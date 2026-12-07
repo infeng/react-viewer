@@ -63,6 +63,10 @@ const optionData: OptionData[] = [{
   type: 'boolean',
   value: false,
 }, {
+  key: 'noTransition',
+  type: 'boolean',
+  value: false,
+}, {
   key: 'noFooter',
   type: 'boolean',
   value: false,
