@@ -195,6 +195,53 @@ the total. For example, this displays `1 / 3` for the first of three images:
 `showTotal={false}` hides it. It is part of the image attribute row, so
 `attribute={false}`, `noToolbar`, or `noFooter` also hides it.
 
+## Inline mode with a React ref
+
+The `container` prop expects a mounted DOM element (`HTMLElement`), not a
+React ref object. A callback ref stored in state works without a separate
+`ReactDOM.render` call. Render the viewer only after the container is ready:
+
+```tsx
+function InlineViewer({ images }: { images: { src: string; alt?: string }[] }) {
+  const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
+
+  return (
+    <>
+      <div ref={setContainer} style={{ width: 600, height: 400 }} />
+      {container && (
+        <Viewer visible images={images} container={container} noClose />
+      )}
+    </>
+  );
+}
+```
+
+Give the container an appropriate size. The viewer is rendered inside that
+element instead of attaching a modal to the document body.
+
+## Customize the backdrop
+
+Pass a custom `className` and scope a CSS rule to that viewer's mask:
+
+```tsx
+<Viewer
+  visible={visible}
+  images={images}
+  onClose={() => setVisible(false)}
+  className="viewer-tinted"
+/>
+```
+
+```css
+.viewer-tinted .react-viewer-mask {
+  background-color: rgba(20, 40, 60, 0.35);
+}
+```
+
+Use `background-color: transparent` for a transparent backdrop. This changes
+only the appearance; the modal still intercepts interaction with the page
+behind it. Use inline mode when the viewer should be confined to a container.
+
 ## Failed images
 
 When an image URL fails to load, the viewer displays “Unable to load image.”
