@@ -19,6 +19,7 @@ export interface ViewerCanvasProps {
   loading: boolean;
   loadFailed?: boolean;
   drag: boolean;
+  noTransition?: boolean;
   container: HTMLElement;
   onCanvasMouseDown: (e: React.MouseEvent<HTMLDivElement>) => void;
 }
@@ -147,7 +148,7 @@ translateX(${props.left !== null ? props.left + 'px' : 'aoto'}) translateY(${pro
 
   const imgClass = classnames(`${props.prefixCls}-image`, {
     drag: props.drag,
-    [`${props.prefixCls}-image-transition`]: !isMouseDown.current,
+    [`${props.prefixCls}-image-transition`]: !props.noTransition && !isMouseDown.current,
   });
 
   let style = {

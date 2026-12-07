@@ -87,6 +87,7 @@ The Pages Router uses the same dynamic import but does not require the
 | noNavbar     | boolean      |  false  | to not render the navbar | false |
 | noToolbar    | boolean      |  false  | to not render the toolbar | false |
 | noImgDetails | boolean      |  false  | to not render image detail (WxH) | false |
+| noTransition | boolean      | false | disable viewer fade, image transform and thumbnail transitions | false |
 | noFooter     | boolean      |  false  | to not render the entire footer | false |
 | changeable   | boolean      |  true   | whether to show change buttons  | false |
 | customToolbar | (defaultToolbarConfigs: [ToolbarConfig](#toolbarconfig)[]) => ToolbarConfig[] | - | customize the toolbar | false |

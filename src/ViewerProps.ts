@@ -65,6 +65,9 @@ interface ViewerProps {
   // no render toolbar
   noToolbar?: boolean;
 
+  // disable viewer, image and thumbnail transitions
+  noTransition?: boolean;
+
   // no render footer
   noFooter?: boolean;
 
