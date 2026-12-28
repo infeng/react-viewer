@@ -10,6 +10,14 @@ import classnames from 'classnames';
 
 function noop() { }
 
+const emptyImages: ImageDecorator[] = [];
+
+function sameImage(a: ImageDecorator, b: ImageDecorator) {
+  return a.src === b.src && a.alt === b.alt && a.downloadUrl === b.downloadUrl &&
+    (a.defaultSize && a.defaultSize.width) === (b.defaultSize && b.defaultSize.width) &&
+    (a.defaultSize && a.defaultSize.height) === (b.defaultSize && b.defaultSize.height);
+}
+
 const ACTION_TYPES = {
   setVisible: 'setVisible',
   setActiveIndex: 'setActiveIndex',
@@ -41,13 +49,14 @@ export interface ViewerCoreState {
   loading?: boolean;
   loadFailed?: boolean;
   startLoading: boolean;
+  loadSequence?: number;
 }
 
 export default (props: ViewerProps) => {
   const {
     visible = false,
     onClose = noop,
-    images = [],
+    images = emptyImages,
     activeIndex = 0,
     zIndex = 1000,
     drag = true,
@@ -90,6 +99,7 @@ export default (props: ViewerProps) => {
     loading: false,
     loadFailed: false,
     startLoading: false,
+    loadSequence: 0,
   };
   function setContainerWidthHeight() {
     let width = window.innerWidth;
@@ -117,6 +127,8 @@ export default (props: ViewerProps) => {
           ...s,
           activeIndex: action.payload.index,
           startLoading: true,
+          // A new source can replace an in-flight request at the same index.
+          loadSequence: s.loadSequence + 1,
         };
       case ACTION_TYPES.update:
         return {
@@ -137,6 +149,7 @@ export default (props: ViewerProps) => {
           top: 0,
           left: 0,
           loading: false,
+          startLoading: false,
         };
       default:
         break;
@@ -145,18 +158,19 @@ export default (props: ViewerProps) => {
   }
 
   const viewerCore = React.useRef<HTMLDivElement>(null);
-  const init = React.useRef(false);
-  const currentLoadIndex = React.useRef(0);
+  const callbacks = React.useRef(props);
   const currentLoadId = React.useRef(0);
   const [ state, dispatch ] = React.useReducer<(s: any, a: any) => ViewerCoreState>(reducer, initialState);
 
-  React.useEffect(() => {
-    init.current = true;
+  React.useLayoutEffect(() => {
+    callbacks.current = props;
+  });
 
+  React.useLayoutEffect(() => {
     return () => {
-      init.current = false;
+      currentLoadId.current++;
     };
-  }, []);
+  }, [visible]);
 
   React.useEffect(() => {
     containerSize.current = setContainerWidthHeight();
@@ -164,11 +178,7 @@ export default (props: ViewerProps) => {
 
   React.useEffect(() => {
     if (visible) {
-      if (init.current) {
-        dispatch(createAction(ACTION_TYPES.setVisible, {
-          visible: true,
-        }));
-      }
+      dispatch(createAction(ACTION_TYPES.setVisible, { visible: true }));
     }
   }, [visible]);
 
@@ -233,47 +243,46 @@ export default (props: ViewerProps) => {
     }
   }, [visible, props.container]);
 
-  React.useEffect(() => {
-    if (visible) {
-      dispatch(createAction(ACTION_TYPES.setActiveIndex, {
-        index: activeIndex,
-      }));
+  const previousSelection = React.useRef<ViewerProps>(null);
+  React.useLayoutEffect(() => {
+    const previous = previousSelection.current;
+    previousSelection.current = props;
+    if (!visible) {
+      return;
     }
+    // A callback can update parent state and recreate an equivalent images array.
+    if ((props.onLoad || props.onError) && previous && previous.visible && previous.activeIndex === props.activeIndex &&
+      previous.images && previous.images.length === images.length &&
+      images.every((image, index) => sameImage(image, previous.images[index]))) {
+      return;
+    }
+    currentLoadId.current++;
+    dispatch(createAction(ACTION_TYPES.setActiveIndex, { index: activeIndex }));
   }, [activeIndex, visible, images]);
 
   function loadImg(currentActiveIndex, isReset = false) {
+    const activeImage = images[currentActiveIndex];
+    if (!visible || !activeImage) {
+      return;
+    }
     const loadId = ++currentLoadId.current;
     dispatch(createAction(ACTION_TYPES.update, {
       loading: true,
       loadFailed: false,
     }));
-    let activeImage: ImageDecorator = null;
-    if (images.length > 0) {
-      activeImage = images[currentActiveIndex];
-    }
-    let loadComplete = false;
-    let img = new Image();
-    img.onload = () => {
-      if (!init.current || loadId !== currentLoadId.current) {
+    const img = new Image();
+    let settled = false;
+    function finish(success: boolean) {
+      if (settled || loadId !== currentLoadId.current) {
         return;
       }
-      if (!loadComplete) {
-        loadImgSuccess(img.width, img.height, true);
-      }
-    };
-    img.onerror = () => {
-      if (!init.current || loadId !== currentLoadId.current) {
-        return;
-      }
-      if (props.defaultImg) {
-        dispatch(createAction(ACTION_TYPES.update, {
-          loading: false,
-          loadFailed: true,
-          startLoading: false,
-        }));
-        const deafultImgWidth = props.defaultImg.width || containerSize.current.width * .5;
-        const defaultImgHeight = props.defaultImg.height || containerSize.current.height * .5;
-        loadImgSuccess(deafultImgWidth, defaultImgHeight, false);
+      settled = true;
+      if (success) {
+        setImageSize(img.width, img.height, true);
+      } else if (props.defaultImg) {
+        const width = props.defaultImg.width || containerSize.current.width * .5;
+        const height = props.defaultImg.height || containerSize.current.height * .5;
+        setImageSize(width, height, false);
       } else {
         dispatch(createAction(ACTION_TYPES.update, {
           loading: false,
@@ -281,16 +290,18 @@ export default (props: ViewerProps) => {
           startLoading: false,
         }));
       }
-    };
+      const callback = success ? callbacks.current.onLoad : callbacks.current.onError;
+      if (callback) {
+        callback(activeImage, currentActiveIndex);
+      }
+    }
+    img.onload = () => finish(true);
+    img.onerror = () => finish(false);
     img.src = activeImage.src;
     if (img.complete && img.width > 0 && img.height > 0) {
-      loadComplete = true;
-      loadImgSuccess(img.width, img.height, true);
+      finish(true);
     }
-    function loadImgSuccess(imgWidth, imgHeight, success) {
-      if (currentActiveIndex !== currentLoadIndex.current) {
-        return;
-      }
+    function setImageSize(imgWidth, imgHeight, success) {
       let realImgWidth = imgWidth;
       let realImgHeight = imgHeight;
       if (props.defaultSize) {
@@ -329,10 +340,9 @@ export default (props: ViewerProps) => {
 
   React.useEffect(() => {
     if (state.startLoading) {
-      currentLoadIndex.current = state.activeIndex;
       loadImg(state.activeIndex);
     }
-  }, [state.startLoading, state.activeIndex]);
+  }, [state.loadSequence]);
 
   function getImgWidthHeight(imgWidth, imgHeight) {
     let width = 0;
@@ -369,6 +379,7 @@ export default (props: ViewerProps) => {
       const activeImage = getActiveImage(newIndex);
       props.onChange(activeImage, newIndex);
     }
+    currentLoadId.current++;
     dispatch(createAction(ACTION_TYPES.setActiveIndex, {
       index: newIndex,
     }));

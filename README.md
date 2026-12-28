@@ -98,6 +98,8 @@ The Pages Router uses the same dynamic import but does not require the
 | noResetZoomAfterChange | boolean | false | preserve zoom after image change | false |
 | noLimitInitializationSize | boolean | false | no limit image initialization size | false |
 | defaultScale | number | 1 | set default scale | false |
+| onLoad | (image: [ImageDecorator](#imagedecorator), index: number) => void | - | called when the active image loads | false |
+| onError | (image: [ImageDecorator](#imagedecorator), index: number) => void | - | called when the active image fails to load | false |
 | onChange | (activeImage: [ImageDecorator](#imagedecorator), index: number) => void | - | callback when image change | false |
 | loop         | boolean      |  true   | whether enable image loop | false |
 | disableMouseZoom   | boolean      |  false   | whether disable mouse zoom | false |
@@ -247,6 +249,24 @@ behind it. Use inline mode when the viewer should be confined to a container.
 When an image URL fails to load, the viewer displays “Unable to load image.”
 unless `defaultImg` supplies a fallback. The navigation and close controls remain
 available, so users can continue to another image.
+
+Use `onLoad` and `onError` to track the active image. Both receive the
+original image descriptor and its zero-based index.
+
+```tsx
+<Viewer
+  visible={visible}
+  images={images}
+  onClose={() => setVisible(false)}
+  onLoad={(image, index) => console.log('Loaded', index, image.alt)}
+  onError={(image, index) => console.warn('Failed', index, image.alt)}
+/>
+```
+
+Each completed request fires one callback, including cache hits. Resetting
+or reopening the viewer starts a new request. A failed request fires
+`onError` even when `defaultImg` is shown. Thumbnails, fallback images and
+requests superseded by navigation or closing the viewer are ignored.
 
 ## Keyboard support
 
