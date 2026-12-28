@@ -244,6 +244,41 @@ Use `background-color: transparent` for a transparent backdrop. This changes
 only the appearance; the modal still intercepts interaction with the page
 behind it. Use inline mode when the viewer should be confined to a container.
 
+## Style the main image or one toolbar button
+
+Use `className` to scope styles to one viewer. The main image has the class
+`react-viewer-image`. Each toolbar button exposes its configuration key as
+`data-key`.
+
+```tsx
+<Viewer
+  visible={visible}
+  images={images}
+  onClose={() => setVisible(false)}
+  className="photo-preview"
+  customToolbar={(tools) => [
+    ...tools,
+    { key: 'test', render: 'Test', onClick: (image) => console.log(image.alt) },
+  ]}
+/>
+```
+
+```css
+/* Leave the thumbnails sharp. */
+.photo-preview .react-viewer-image {
+  filter: blur(3px);
+}
+
+/* Style only the added button. */
+.photo-preview .react-viewer-toolbar [data-key="test"] {
+  background-color: #00665a;
+  width: 56px;
+}
+```
+
+Use either rule independently. To style a built-in button, substitute
+its key, such as `zoomIn`, and omit `customToolbar`.
+
 ## Failed images
 
 When an image URL fails to load, the viewer displays “Unable to load image.”
