@@ -942,6 +942,73 @@ describe('Viewer', () => {
     expect(imgNode.style.width).toBe('200px');
   });
 
+  it('reports cached image success once and reports the original error with a fallback', () => {
+    const images = [{ src: 'good' }, { src: FAILED_IMG }];
+    const onLoad = jest.fn();
+    const onError = jest.fn();
+    Object.defineProperty(MockImage.prototype, 'complete', { configurable: true, value: true });
+    try {
+      viewerHelper.new({ images, onLoad, onError, defaultImg: { src: 'fallback' } });
+      viewerHelper.open();
+      expect(onLoad.mock.calls).toEqual([[images[0], 0]]);
+      expect(onError).not.toHaveBeenCalled();
+      act(() => { $$('li[data-key=next]')[0].click(); });
+      viewerHelper.skipAnimation();
+      expect(onError.mock.calls).toEqual([[images[1], 1]]);
+      expect(onLoad).toHaveBeenCalledTimes(1);
+      expect($$('.react-viewer-image')[0].getAttribute('src')).toBe('fallback');
+    } finally {
+      delete MockImage.prototype['complete'];
+    }
+  });
+
+  it('does not restart a load when the callback rerenders with equivalent images', () => {
+    const onLoad = jest.fn();
+    viewerHelper.new({
+      images: [{ src: 'good' }], onLoad,
+      onChangeImages: () => [{ src: 'good' }],
+    });
+    viewerHelper.open();
+    wrapper.find('#viewer-tester-change-images-btn').simulate('click');
+    expect(onLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores obsolete requests after replacing an image, closing and unmounting', () => {
+    const pending: any[] = [];
+    const onLoad = jest.fn();
+    const onError = jest.fn();
+    global.Image = class {
+      width = 100;
+      height = 100;
+      set src(value: string) { pending.push(this); }
+    };
+    try {
+      viewerHelper.new({
+        images: [{ src: 'slow' }], onLoad, onError,
+        onChangeImages: () => [{ src: 'replacement' }],
+      });
+      viewerHelper.open();
+      wrapper.find('#viewer-tester-change-images-btn').simulate('click');
+      act(() => pending[0].onload());
+      expect(onLoad).not.toHaveBeenCalled();
+      act(() => pending[1].onerror());
+      expect(onError.mock.calls).toEqual([[{ src: 'replacement' }, 0]]);
+      expect($$('.react-viewer-load-error')).toHaveLength(1);
+      wrapper.find('.react-viewer-close').simulate('click');
+      viewerHelper.open();
+      wrapper.find('.react-viewer-close').simulate('click');
+      act(() => pending[2].onload());
+      viewerHelper.open();
+      wrapper.unmount();
+      wrapper = null;
+      act(() => pending[3].onerror());
+      expect(onLoad).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledTimes(1);
+    } finally {
+      global.Image = MockImage;
+    }
+  });
+
   it('shows a load error and recovers when navigating to a valid image', () => {
     viewerHelper.new({ images: [{ src: FAILED_IMG }, { src: img2 }] });
     viewerHelper.open();

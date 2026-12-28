@@ -101,6 +101,10 @@ interface ViewerProps {
   // callback when iamge change
   onChange?: (activeImage: ImageDecorator, index: number) => void;
 
+  // Active image request callbacks (including cached images).
+  onLoad?: (activeImage: ImageDecorator, index: number) => void;
+  onError?: (activeImage: ImageDecorator, index: number) => void;
+
   // disable mouse zoom
   disableMouseZoom?: boolean;
 
